@@ -36,7 +36,9 @@ pub struct TypedStorage<T: Component> {
 
 impl<T: Component> TypedStorage<T> {
     pub fn new() -> Self {
-        Self { data: HashMap::new() }
+        Self {
+            data: HashMap::new(),
+        }
     }
 
     pub fn insert(&mut self, id: EntityId, component: T) {
@@ -103,7 +105,8 @@ impl World {
             return;
         }
         let type_id = TypeId::of::<T>();
-        let storage = self.storages
+        let storage = self
+            .storages
             .entry(type_id)
             .or_insert_with(|| Box::new(TypedStorage::<T>::new()));
         storage
@@ -119,7 +122,8 @@ impl World {
             return None;
         }
         let type_id = TypeId::of::<T>();
-        self.storages.get(&type_id)?
+        self.storages
+            .get(&type_id)?
             .as_any()
             .downcast_ref::<TypedStorage<T>>()?
             .get(entity.id)
@@ -131,7 +135,8 @@ impl World {
             return None;
         }
         let type_id = TypeId::of::<T>();
-        self.storages.get_mut(&type_id)?
+        self.storages
+            .get_mut(&type_id)?
             .as_any_mut()
             .downcast_mut::<TypedStorage<T>>()?
             .get_mut(entity.id)
@@ -139,7 +144,10 @@ impl World {
 
     /// Check if an entity is alive.
     pub fn is_alive(&self, entity: Entity) -> bool {
-        self.entities.get(&entity.id).map(|&g| g == entity.generation).unwrap_or(false)
+        self.entities
+            .get(&entity.id)
+            .map(|&g| g == entity.generation)
+            .unwrap_or(false)
     }
 
     /// Queue an entity for deletion.
@@ -202,9 +210,15 @@ mod tests {
     use super::*;
 
     #[derive(PartialEq, Debug)]
-    struct Position { x: f64, y: f64 }
+    struct Position {
+        x: f64,
+        y: f64,
+    }
     #[derive(PartialEq, Debug)]
-    struct Velocity { dx: f64, dy: f64 }
+    struct Velocity {
+        dx: f64,
+        dy: f64,
+    }
     #[derive(PartialEq)]
     struct Health(i32);
 
