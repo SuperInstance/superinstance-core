@@ -1,7 +1,8 @@
 [package]
 name = "superinstance-core"
-version = "0.1.0"
-repository = "https://github.com/casey-digennaro/superinstance-core"
+version = "0.1.1"
+repository = "https://github.com/SuperInstance/superinstance-core"
 edition = "2021"
-description = "superinstance-core library"
+description = "A small entity-component store with per-type HashMap storage and deferred despawn"
+exclude = ["CROSS-POLLINATION.md", ".github/"]
 license = "MIT"

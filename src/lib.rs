@@ -1,10 +1,7 @@
-//! Superinstance Core — entity management with instance pooling and lifecycle.
-//!
-//! Provides a high-performance entity component system (ECS) core with
-//! archetypal storage for cache-friendly iteration.
+#![doc = include_str!("../README.md")]
 
 use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// A raw entity identifier.
 pub type EntityId = u64;
@@ -27,6 +24,9 @@ pub trait ComponentStorage: Any + Send + Sync {
     fn as_any_mut(&mut self) -> &mut dyn Any;
     fn remove(&mut self, id: EntityId);
     fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 /// Typed storage for a single component type.
@@ -73,12 +73,18 @@ impl<T: Component> ComponentStorage for TypedStorage<T> {
     }
 }
 
+impl<T: Component> Default for TypedStorage<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// The core world/store holding all entities and components.
 pub struct World {
     next_id: EntityId,
     entities: HashMap<EntityId, u32>, // id -> generation
     storages: HashMap<TypeId, Box<dyn ComponentStorage>>,
-    pending_delete: Vec<EntityId>,
+    pending_delete: BTreeSet<EntityId>,
 }
 
 impl World {
@@ -87,7 +93,7 @@ impl World {
             next_id: 1,
             entities: HashMap::new(),
             storages: HashMap::new(),
-            pending_delete: Vec::new(),
+            pending_delete: BTreeSet::new(),
         }
     }
 
@@ -153,16 +159,16 @@ impl World {
     /// Queue an entity for deletion.
     pub fn despawn(&mut self, entity: Entity) {
         if self.is_alive(entity) {
-            self.pending_delete.push(entity.id);
+            self.pending_delete.insert(entity.id);
         }
     }
 
     /// Process pending deletions.
     pub fn flush(&mut self) {
-        for id in self.pending_delete.drain(..) {
-            if let Some(gen) = self.entities.get_mut(&id) {
-                *gen += 1;
-            }
+        for id in std::mem::take(&mut self.pending_delete) {
+            // Ids are never handed out again, so forgetting one is enough to
+            // make every old handle dead.
+            self.entities.remove(&id);
             for storage in self.storages.values_mut() {
                 storage.remove(id);
             }
@@ -191,12 +197,11 @@ impl Default for World {
 /// A query builder for component iteration.
 pub struct Query<'a, T: Component> {
     storage: &'a TypedStorage<T>,
-    world: &'a World,
 }
 
 impl<'a, T: Component> Query<'a, T> {
     pub fn new(world: &'a World) -> Option<Self> {
-        world.storage().map(|storage| Self { storage, world })
+        world.storage().map(|storage| Self { storage })
     }
 
     /// Iterate over all entities that have this component.
